@@ -23,11 +23,11 @@ pub fn serialize_address(addr: &Address) -> Vec<u8> {
     }
 }
 
+/// IP information of a flow: (length, protocol, src_ip, dst_ip, src_port, dst_port, tcp_flags, tos/priority)
+type IpFields = (u32, u32, Ipv6Addr, Ipv6Addr, u32, u32, u32, u32);
+
 // Parse raw packet header to extract IP information using etherparse
-// Returns (length, protocol, src_ip, dst_ip, src_port, dst_port, tcp_flags, tos/priority)
-fn parse_raw_packet_header(
-    header: &[u8],
-) -> Option<(u32, u32, Ipv6Addr, Ipv6Addr, u32, u32, u32, u32)> {
+fn parse_raw_packet_header(header: &[u8]) -> Option<IpFields> {
     // Use etherparse to safely parse the packet
     let packet = SlicedPacket::from_ethernet(header).ok()?;
 
@@ -181,42 +181,41 @@ fn process_flow_sample(
     for flow_record in flow_records {
         // Extract IP data from different flow record types
         // We process all records that contain IP information
-        let ip_data: Option<(u32, u32, Ipv6Addr, Ipv6Addr, u32, u32, u32, u32)> =
-            match &flow_record.flow_data {
-                // Raw packet header (format 1) - most common, contains full packet
-                FlowData::SampledHeader(header) => parse_raw_packet_header(&header.header),
-                // Direct IP samples (formats 3, 4)
-                FlowData::SampledIpv4(ipv4) => Some((
-                    ipv4.length,
-                    ipv4.protocol,
-                    ipv4.src_ip.to_ipv6_mapped(),
-                    ipv4.dst_ip.to_ipv6_mapped(),
-                    ipv4.src_port,
-                    ipv4.dst_port,
-                    ipv4.tcp_flags,
-                    ipv4.tos,
-                )),
-                FlowData::SampledIpv6(ipv6) => Some((
-                    ipv6.length,
-                    ipv6.protocol,
-                    ipv6.src_ip,
-                    ipv6.dst_ip,
-                    ipv6.src_port,
-                    ipv6.dst_port,
-                    ipv6.tcp_flags,
-                    ipv6.priority,
-                )),
-                // All other flow record types (extended metadata, Ethernet frame info, etc.)
-                _ => {
-                    // Extended records are metadata only - skip for now
-                    // In the future, we could store these separately or merge with flow data
-                    trace!(
-                        "Skipping extended/metadata flow record: format={:?}",
-                        flow_record.flow_format
-                    );
-                    None
-                }
-            };
+        let ip_data: Option<IpFields> = match &flow_record.flow_data {
+            // Raw packet header (format 1) - most common, contains full packet
+            FlowData::SampledHeader(header) => parse_raw_packet_header(&header.header),
+            // Direct IP samples (formats 3, 4)
+            FlowData::SampledIpv4(ipv4) => Some((
+                ipv4.length,
+                ipv4.protocol,
+                ipv4.src_ip.to_ipv6_mapped(),
+                ipv4.dst_ip.to_ipv6_mapped(),
+                ipv4.src_port,
+                ipv4.dst_port,
+                ipv4.tcp_flags,
+                ipv4.tos,
+            )),
+            FlowData::SampledIpv6(ipv6) => Some((
+                ipv6.length,
+                ipv6.protocol,
+                ipv6.src_ip,
+                ipv6.dst_ip,
+                ipv6.src_port,
+                ipv6.dst_port,
+                ipv6.tcp_flags,
+                ipv6.priority,
+            )),
+            // All other flow record types (extended metadata, Ethernet frame info, etc.)
+            _ => {
+                // Extended records are metadata only - skip for now
+                // In the future, we could store these separately or merge with flow data
+                trace!(
+                    "Skipping extended/metadata flow record: format={:?}",
+                    flow_record.flow_format
+                );
+                None
+            }
+        };
 
         let (length, protocol, src_ip, dst_ip, src_port, dst_port, tcp_flags, tos) = match ip_data {
             Some(data) => data,

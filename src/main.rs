@@ -2,6 +2,7 @@ mod config;
 mod producer;
 mod serializer;
 mod sflow;
+#[rustfmt::skip]
 mod sflow_capnp;
 
 use anyhow::Result;
