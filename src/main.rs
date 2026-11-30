@@ -3,7 +3,9 @@ mod producer;
 mod serializer;
 mod sflow;
 #[rustfmt::skip]
-mod sflow_capnp;
+mod sflow_capnp {
+    include!(concat!(env!("OUT_DIR"), "/sflow_capnp.rs"));
+}
 
 use anyhow::Result;
 use std::sync::Arc;
