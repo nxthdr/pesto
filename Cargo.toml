@@ -22,7 +22,7 @@ chrono = "0.4"
 clap = { version = "4.5", features = ["derive"] }
 clap-verbosity-flag = { version = "3.0", features = ["tracing"] }
 etherparse = "0.21"
-metrics = "0.24"
+metrics = "0.25"
 metrics-exporter-prometheus = "0.18"
 rdkafka = { version = "0.40", features = ["ssl", "sasl"] }
 sflow-parser = { version = "0.7.0", features = ["serde"] }
